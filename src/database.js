@@ -99,6 +99,29 @@ try {
   `)
 
   await pool.query(`
+    CREATE TABLE IF NOT EXISTS patient_anamnesis_links (
+      id TEXT PRIMARY KEY,
+      patient_id TEXT REFERENCES patients(id) ON DELETE CASCADE,
+      patient_name TEXT NOT NULL DEFAULT '',
+      token_hash TEXT NOT NULL UNIQUE,
+      form_type TEXT NOT NULL CHECK (form_type IN ('geral', 'corporal', 'criolipolise', 'facial')),
+      status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'submitted', 'revoked')),
+      created_at TEXT NOT NULL,
+      expires_at TEXT NOT NULL,
+      submitted_at TEXT,
+      signer_name TEXT,
+      answers JSONB,
+      signature_image TEXT,
+      consent_accepted BOOLEAN NOT NULL DEFAULT false,
+      signed_ip TEXT,
+      user_agent TEXT
+    )
+  `)
+  await pool.query(`ALTER TABLE patient_anamnesis_links ALTER COLUMN patient_id DROP NOT NULL`)
+  await pool.query(`ALTER TABLE patient_anamnesis_links ADD COLUMN IF NOT EXISTS patient_name TEXT NOT NULL DEFAULT ''`)
+  await pool.query(`ALTER TABLE patient_anamnesis_links ADD COLUMN IF NOT EXISTS signature_image TEXT`)
+
+  await pool.query(`
     CREATE TABLE IF NOT EXISTS appointments (
       id TEXT PRIMARY KEY,
       patient_id TEXT NOT NULL,
