@@ -30,12 +30,7 @@ function linkToJSON(row) {
 
 function getPublicLink(token) {
   if (typeof token !== 'string' || !/^[a-f0-9]{64}$/.test(token)) return null
-  return db.prepare(`
-    SELECT l.*, COALESCE(p.name, l.patient_name) AS patient_name
-    FROM patient_anamnesis_links l
-    LEFT JOIN patients p ON p.id = l.patient_id
-    WHERE l.token_hash = ?
-  `).get(hashToken(token))
+  return db.prepare('SELECT * FROM patient_anamnesis_links WHERE token_hash = ?').get(hashToken(token))
 }
 
 adminRouter.post('/links', async (req, res) => {
@@ -65,6 +60,12 @@ adminRouter.post('/links', async (req, res) => {
       VALUES (?, ?, ?, ?, ?, 'pending', ?, ?)
     `).run(id, patientId, resolvedPatientName, hashToken(token), formType, createdAt, expiresAt)
   })
+
+  const savedLink = await db.prepare('SELECT id, token_hash, status FROM patient_anamnesis_links WHERE id = ?').get(id)
+  if (!savedLink || savedLink.token_hash !== hashToken(token) || savedLink.status !== 'pending') {
+    console.error('[Anamnese] convite não foi confirmado após o commit', { id, found: Boolean(savedLink), status: savedLink?.status })
+    return res.status(500).json({ error: 'O convite não foi confirmado no banco. Tente novamente.' })
+  }
 
   res.status(201).json({ id, token, expiresAt })
 })
@@ -110,7 +111,12 @@ publicRouter.get('/:token', async (req, res) => {
   if (new Date(row.expires_at).getTime() <= Date.now()) {
     return res.status(410).json({ error: 'Este link expirou. Solicite um novo à clínica.' })
   }
-  res.json({ patientName: row.patient_name, formType: row.form_type, expiresAt: row.expires_at })
+  let patientName = row.patient_name
+  if (row.patient_id) {
+    const patient = await db.prepare('SELECT name FROM patients WHERE id = ?').get(row.patient_id)
+    patientName = patient?.name || patientName
+  }
+  res.json({ patientName, formType: row.form_type, expiresAt: row.expires_at })
 })
 
 publicRouter.post('/:token', async (req, res) => {
