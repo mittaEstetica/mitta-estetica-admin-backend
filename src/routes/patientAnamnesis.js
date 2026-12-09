@@ -59,7 +59,7 @@ adminRouter.post('/links', async (req, res) => {
       INSERT INTO patient_anamnesis_links (id, patient_id, patient_name, token_hash, form_type, status, created_at, expires_at)
       VALUES (?, ?, ?, ?, ?, 'pending', ?, ?)
     `).run(id, patientId, resolvedPatientName, hashToken(token), formType, createdAt, expiresAt)
-  })
+  })()
 
   const savedLink = await db.prepare('SELECT id, token_hash, status FROM patient_anamnesis_links WHERE id = ?').get(id)
   if (!savedLink || savedLink.token_hash !== hashToken(token) || savedLink.status !== 'pending') {
@@ -180,7 +180,7 @@ publicRouter.post('/:token', async (req, res) => {
       WHERE id = ?
     `).run(signedAt, signerName.trim(), JSON.stringify(answers), signatureImage, signedIp, userAgent, link.id)
     return { status: 200 }
-  })
+  })()
 
   if (result.status !== 200) {
     return res.status(result.status).json({ error: result.error || 'Link inválido' })
